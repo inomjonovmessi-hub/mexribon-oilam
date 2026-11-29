@@ -1,0 +1,292 @@
+html,
+body.room-page {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #100b0b;
+}
+
+.room-page {
+  --hud-ink: #fff7eb;
+  --hud-muted: #c4b5a2;
+  --hud-line: rgba(232, 198, 145, .3);
+  --hud-panel: rgba(22, 14, 14, .74);
+  color: var(--hud-ink);
+  font-family: "DM Sans", sans-serif;
+}
+
+#museum-room,
+#museum-room canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.museum-hud {
+  position: fixed;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 24px 30px;
+  pointer-events: none;
+}
+
+.hud-brand,
+.hud-actions {
+  pointer-events: auto;
+}
+
+.hud-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--hud-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .19em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .6);
+}
+
+.hud-brand small {
+  display: block;
+  margin-top: 5px;
+  color: var(--hud-muted);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: .25em;
+}
+
+.hud-brand-mark {
+  color: #e6bf77;
+  font-size: 27px;
+}
+
+.hud-actions {
+  display: flex;
+  gap: 9px;
+}
+
+.hud-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--hud-line);
+  border-radius: 3px;
+  background: var(--hud-panel);
+  color: var(--hud-ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: background .2s, border-color .2s, transform .2s;
+}
+
+.hud-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #e7c37f;
+  background: rgba(104, 51, 35, .9);
+}
+
+.hud-button:disabled {
+  color: #a39788;
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.hud-icon {
+  color: #e6bf77;
+  font-size: 16px;
+}
+
+.museum-footer {
+  position: fixed;
+  z-index: 3;
+  right: 30px;
+  bottom: 23px;
+  left: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 13px;
+  color: rgba(255, 247, 235, .74);
+  font-size: 9px;
+  letter-spacing: .15em;
+  text-align: center;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .8);
+  pointer-events: none;
+}
+
+.footer-divider {
+  width: 28px;
+  height: 1px;
+  background: #c49a5b;
+}
+
+.joystick-zone {
+  position: fixed;
+  z-index: 5;
+  bottom: 24px;
+  left: 22px;
+  display: none;
+  width: 142px;
+  height: 142px;
+  touch-action: none;
+}
+
+.look-zone {
+  display: none;
+}
+
+.artwork-modal {
+  position: relative;
+  width: min(840px, calc(100% - 34px));
+  max-width: 840px;
+  max-height: 90vh;
+  padding: 27px;
+  border: 1px solid rgba(209, 171, 106, .75);
+  border-radius: 5px;
+  background: linear-gradient(145deg, #f8f0e2, #dfc9aa);
+  box-shadow: 0 30px 100px rgba(0, 0, 0, .6);
+  text-align: center;
+}
+
+.artwork-modal::backdrop {
+  background: rgba(8, 6, 6, .82);
+  backdrop-filter: blur(7px);
+}
+
+.modal-close {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  right: 13px;
+  border: 0;
+  background: transparent;
+  color: #4d3526;
+  font-size: 30px;
+  cursor: pointer;
+}
+
+.modal-image-frame {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  padding: 9px;
+  border: 1px solid #aa814b;
+  background: #fffaf1;
+}
+
+.modal-image-frame img {
+  display: block;
+  max-width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+}
+
+#modal-caption {
+  margin: 17px 0 0;
+  color: #483427;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 20px;
+}
+
+.room-page.day-mode {
+  --hud-ink: #302319;
+  --hud-muted: #76644f;
+  --hud-line: rgba(120, 83, 38, .35);
+  --hud-panel: rgba(255, 248, 234, .82);
+}
+
+.room-page.day-mode .hud-brand,
+.room-page.day-mode .museum-footer {
+  text-shadow: 0 1px 5px rgba(255, 247, 231, .7);
+}
+
+.room-page.day-mode .hud-button {
+  box-shadow: 0 4px 18px rgba(49, 32, 19, .12);
+}
+
+@media (pointer: coarse) {
+  .joystick-zone {
+    display: block;
+  }
+
+  .look-zone {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: block;
+    width: 58%;
+    touch-action: none;
+    pointer-events: none;
+  }
+
+  .museum-footer {
+    right: 12px;
+    bottom: 18px;
+    left: 165px;
+    gap: 7px;
+    font-size: 7px;
+    letter-spacing: .08em;
+  }
+
+  .footer-divider {
+    width: 13px;
+  }
+}
+
+@media (max-width: 560px) {
+  .museum-hud {
+    padding: 15px 13px;
+  }
+
+  .hud-brand {
+    gap: 7px;
+    font-size: 9px;
+    letter-spacing: .13em;
+  }
+
+  .hud-brand-mark {
+    font-size: 21px;
+  }
+
+  .hud-actions {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hud-button {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 9px;
+  }
+
+  .hud-icon {
+    font-size: 14px;
+  }
+
+  .joystick-zone {
+    bottom: 25px;
+    left: 15px;
+    width: 132px;
+    height: 132px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-button {
+    transition: none;
+  }
+}

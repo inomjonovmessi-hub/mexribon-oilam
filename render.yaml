@@ -1,0 +1,33 @@
+databases:
+  - name: mehribon-opam-db
+    databaseName: mehribon_opam
+    user: mehribon_opam
+    plan: basic-256mb
+    region: oregon
+
+services:
+  - type: web
+    name: mening-mehribon-opam
+    runtime: python
+    region: oregon
+    plan: starter
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mehribon-opam-db
+          property: connectionString
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

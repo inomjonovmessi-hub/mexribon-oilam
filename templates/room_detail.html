@@ -1,0 +1,73 @@
+{% load static %}
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#140d0e">
+  <title>{{ exhibition.title }} — 3D muzey</title>
+  <link rel="stylesheet" href="{% static 'museum/css/site.css' %}">
+  <link rel="stylesheet" href="{% static 'museum/css/room.css' %}">
+</head>
+<body class="room-page">
+  <main id="museum-room" aria-label="Mehribon oilam 3D virtual muzeyi"></main>
+
+  <header class="museum-hud">
+    <a class="hud-brand" href="{% url 'museum:index' %}" aria-label="Bosh sahifa">
+      <span class="hud-brand-mark">✦</span>
+      <span>MEHRIBON OILAM<small>VIRTUAL GALEREYA</small></span>
+    </a>
+    <div class="hud-actions">
+      <button class="hud-button" id="theme-toggle" type="button" aria-pressed="false">
+        <span class="hud-icon" aria-hidden="true">☼</span><span class="hud-label">Kunduzgi rejim</span>
+      </button>
+      {% if exhibition.background_music %}
+        <audio id="background-music" src="{{ exhibition.background_music.url }}" loop preload="none"></audio>
+        <button class="hud-button" id="music-toggle" type="button" aria-pressed="false">
+          <span class="hud-icon" aria-hidden="true">♫</span><span class="hud-label">Musiqani yoqish</span>
+        </button>
+      {% else %}
+        <button class="hud-button" id="music-toggle" type="button" disabled title="Admin paneldan fon musiqasini yuklang">
+          <span class="hud-icon" aria-hidden="true">♫</span><span class="hud-label">Musiqa yo‘q</span>
+        </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="museum-footer">
+    <span id="room-hint">W A S D bilan yuring · Sichqoncha yoki o‘ng tomonni surib qarang</span>
+    <span class="footer-divider"></span>
+    <span>ESDALIKLAR GALEREYASI</span>
+  </div>
+  <div id="joystick-zone" class="joystick-zone" aria-label="Virtual harakat joystigi"></div>
+  <div id="look-zone" class="look-zone" aria-hidden="true"></div>
+
+  <dialog class="artwork-modal" id="artwork-modal">
+    <button class="modal-close" type="button" aria-label="Yopish">×</button>
+    <div class="modal-image-frame">
+      <img id="modal-image" src="" alt="">
+    </div>
+    <p id="modal-caption"></p>
+  </dialog>
+
+  {{ exhibition.title|json_script:"room-title" }}
+  {{ exhibition.description|json_script:"room-description" }}
+  <script id="artworks-json" type="application/json">
+    [
+      {% for art in artworks %}
+        {
+          "title": "{{ art.title|escapejs }}",
+          "image": "{{ art.image_url|escapejs }}",
+          "order": {{ art.order }}
+        }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ]
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.10.2/dist/nipplejs.min.js" crossorigin="anonymous"></script>
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+    window.THREE = THREE;
+    await import("{% static 'museum/js/room.js' %}");
+  </script>
+</body>
+</html>
