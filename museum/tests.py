@@ -1,8 +1,13 @@
 import base64
+import os
 from io import BytesIO
 import tempfile
+from unittest.mock import patch
 
+from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db.models.signals import post_migrate
 from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
 from PIL import Image
@@ -96,3 +101,49 @@ class MuseumViewTests(TestCase):
         buffer = BytesIO()
         Image.new("RGB", (4, 4), color="orange").save(buffer, format="PNG")
         return buffer.getvalue()
+
+
+class DeploymentSuperuserTests(TestCase):
+    def test_post_migrate_creates_superuser_once_when_password_is_configured(self):
+        password = "Test-only-Strong-Password-912!"
+        sender = apps.get_app_config("museum")
+
+        with patch.dict(os.environ, {"DJANGO_SUPERUSER_PASSWORD": password}):
+            post_migrate.send(
+                sender=sender,
+                app_config=sender,
+                using="default",
+                verbosity=0,
+                interactive=False,
+                apps=apps,
+            )
+            post_migrate.send(
+                sender=sender,
+                app_config=sender,
+                using="default",
+                verbosity=0,
+                interactive=False,
+                apps=apps,
+            )
+
+        user = get_user_model().objects.get(username="17")
+        self.assertEqual(user.email, "admin@example.com")
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.check_password(password))
+        self.assertEqual(get_user_model().objects.filter(username="17").count(), 1)
+
+    def test_post_migrate_skips_creation_without_password(self):
+        sender = apps.get_app_config("museum")
+
+        with patch.dict(os.environ, {"DJANGO_SUPERUSER_PASSWORD": ""}):
+            post_migrate.send(
+                sender=sender,
+                app_config=sender,
+                using="default",
+                verbosity=0,
+                interactive=False,
+                apps=apps,
+            )
+
+        self.assertFalse(get_user_model().objects.filter(username="17").exists())
