@@ -9,9 +9,10 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-local-development-only")
-DEBUG = os.environ.get("DEBUG", "True").lower() in {"1", "true", "yes"}
+DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", ".onrender.com"]
+CSRF_TRUSTED_ORIGINS = ["https://*.onrender.com"]
 extra_hosts = os.environ.get("ALLOWED_HOSTS", "")
 ALLOWED_HOSTS.extend(host.strip() for host in extra_hosts.split(",") if host.strip())
 
@@ -60,6 +61,9 @@ else:
 parsed_site_url = urlparse(SITE_URL)
 if parsed_site_url.scheme and parsed_site_url.netloc:
     ALLOWED_HOSTS.append(parsed_site_url.hostname)
+    site_origin = f"{parsed_site_url.scheme}://{parsed_site_url.netloc}"
+    if site_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(site_origin)
 
 INSTALLED_APPS = [
     "django.contrib.admin",

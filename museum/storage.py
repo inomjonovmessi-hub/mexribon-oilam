@@ -36,9 +36,6 @@ class ExhibitionMusicStorage(Storage):
     def url(self, name):
         return self.backend.url(name)
 
-    def path(self, name):
-        return self.backend.path(name)
-
     def get_accessed_time(self, name):
         return self.backend.get_accessed_time(name)
 
