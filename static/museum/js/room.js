@@ -17,6 +17,11 @@
 
   const THREE = window.THREE;
   const ROOM_WIDTH = 22;
+  const FLOOR_HEIGHT = 4.2;
+  const STAIR_CENTER_X = 5;
+  const STAIR_CENTER_Z = 0;
+  const STAIR_INNER_RADIUS = 2.45;
+  const STAIR_OUTER_RADIUS = 4.25;
   const displayArtworks = artworks.length
     ? artworks
     : Array.from({ length: 6 }, (_, index) => ({
@@ -25,11 +30,11 @@
       order: index,
       placeholder: true
     }));
-  const sideCounts = [
+  const floorArtworkCounts = [
     Math.ceil(displayArtworks.length / 2),
     Math.floor(displayArtworks.length / 2)
   ];
-  const longestSide = Math.max(...sideCounts);
+  const longestSide = Math.ceil(Math.max(...floorArtworkCounts) / 2);
   const ROOM_LENGTH = Math.max(36, 20 + Math.max(0, longestSide - 1) * 9);
   const HALF_LENGTH = ROOM_LENGTH / 2;
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
@@ -129,6 +134,125 @@
   floor.position.y = -0.035;
   scene.add(floor);
 
+  function addFloorSection(width, length, x, z) {
+    const section = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.24, length),
+      floorMaterial
+    );
+    section.position.set(x, FLOOR_HEIGHT - 0.12, z);
+    scene.add(section);
+  }
+
+  const stairOpeningLeft = STAIR_CENTER_X - STAIR_OUTER_RADIUS;
+  const stairOpeningRight = STAIR_CENTER_X + STAIR_OUTER_RADIUS;
+  addFloorSection(
+    stairOpeningLeft + ROOM_WIDTH / 2,
+    ROOM_LENGTH,
+    (-ROOM_WIDTH / 2 + stairOpeningLeft) / 2,
+    0
+  );
+  addFloorSection(
+    ROOM_WIDTH / 2 - stairOpeningRight,
+    ROOM_LENGTH,
+    (stairOpeningRight + ROOM_WIDTH / 2) / 2,
+    0
+  );
+  const stairOpeningWidth = stairOpeningRight - stairOpeningLeft;
+  for (const side of [-1, 1]) {
+    const length = HALF_LENGTH - 4.55;
+    addFloorSection(
+      stairOpeningWidth,
+      length,
+      (stairOpeningLeft + stairOpeningRight) / 2,
+      side * (4.55 + length / 2)
+    );
+  }
+
+  const stairVertices = [];
+  const stairIndices = [];
+  const stairSegments = 48;
+  const radiusSegments = 3;
+  for (let step = 0; step <= stairSegments; step += 1) {
+    const angle = (Math.PI * step) / stairSegments;
+    const y = FLOOR_HEIGHT * (step / stairSegments);
+    for (let radial = 0; radial <= radiusSegments; radial += 1) {
+      const radius = THREE.MathUtils.lerp(
+        STAIR_INNER_RADIUS,
+        STAIR_OUTER_RADIUS,
+        radial / radiusSegments
+      );
+      stairVertices.push(
+        STAIR_CENTER_X + Math.sin(angle) * radius,
+        y,
+        STAIR_CENTER_Z - Math.cos(angle) * radius
+      );
+    }
+  }
+  for (let step = 0; step < stairSegments; step += 1) {
+    for (let radial = 0; radial < radiusSegments; radial += 1) {
+      const first = step * (radiusSegments + 1) + radial;
+      const next = first + radiusSegments + 1;
+      stairIndices.push(first, first + 1, next, first + 1, next + 1, next);
+    }
+  }
+  const stairGeometry = new THREE.BufferGeometry();
+  stairGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(stairVertices, 3)
+  );
+  stairGeometry.setIndex(stairIndices);
+  stairGeometry.computeVertexNormals();
+  const stairRamp = new THREE.Mesh(
+    stairGeometry,
+    new THREE.MeshStandardMaterial({
+      map: makeWoodTexture(),
+      roughness: 0.36,
+      side: THREE.DoubleSide
+    })
+  );
+  scene.add(stairRamp);
+
+  const stairRailMaterial = new THREE.MeshStandardMaterial({
+    color: 0x9b6b3f,
+    roughness: 0.3,
+    metalness: 0.38
+  });
+  for (const radius of [STAIR_INNER_RADIUS, STAIR_OUTER_RADIUS]) {
+    const railPoints = [];
+    for (let step = 0; step <= 48; step += 1) {
+      const angle = (Math.PI * step) / 48;
+      railPoints.push(new THREE.Vector3(
+        STAIR_CENTER_X + Math.sin(angle) * radius,
+        FLOOR_HEIGHT * (step / 48) + 0.86,
+        STAIR_CENTER_Z - Math.cos(angle) * radius
+      ));
+    }
+    const railCurve = new THREE.CatmullRomCurve3(railPoints);
+    scene.add(new THREE.Mesh(
+      new THREE.TubeGeometry(railCurve, 72, 0.045, 8, false),
+      stairRailMaterial
+    ));
+  }
+  for (let step = 1; step < 24; step += 1) {
+    const angle = (Math.PI * step) / 24;
+    const radius = (STAIR_INNER_RADIUS + STAIR_OUTER_RADIUS) / 2;
+    const tread = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        STAIR_OUTER_RADIUS - STAIR_INNER_RADIUS,
+        0.045,
+        0.22
+      ),
+      stairRailMaterial
+    );
+    tread.position.set(
+      STAIR_CENTER_X + Math.sin(angle) * radius,
+      FLOOR_HEIGHT * (step / 24) + 0.025,
+      STAIR_CENTER_Z - Math.cos(angle) * radius
+    );
+    tread.rotation.y = Math.PI / 2 - angle;
+    scene.add(tread);
+  }
+
   const ceiling = new THREE.Mesh(
     new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_LENGTH),
     new THREE.MeshStandardMaterial({ color: 0x33231d, roughness: 0.92 })
@@ -193,6 +317,205 @@
   scene.add(galleryWall);
   wallMeshes.push(galleryWall);
 
+  const panoramaCanvas = document.createElement("canvas");
+  panoramaCanvas.width = 1600;
+  panoramaCanvas.height = 800;
+  const panoramaContext = panoramaCanvas.getContext("2d");
+  const sunset = panoramaContext.createLinearGradient(0, 0, 0, 800);
+  sunset.addColorStop(0, "#524d78");
+  sunset.addColorStop(0.42, "#ef9b7a");
+  sunset.addColorStop(0.72, "#f5c58b");
+  sunset.addColorStop(1, "#543b37");
+  panoramaContext.fillStyle = sunset;
+  panoramaContext.fillRect(0, 0, 1600, 800);
+  const sunGlow = panoramaContext.createRadialGradient(795, 380, 15, 795, 380, 260);
+  sunGlow.addColorStop(0, "rgba(255,244,204,.9)");
+  sunGlow.addColorStop(1, "rgba(255,201,146,0)");
+  panoramaContext.fillStyle = sunGlow;
+  panoramaContext.fillRect(500, 100, 600, 560);
+  panoramaContext.fillStyle = "rgba(255,246,225,.8)";
+  for (let star = 0; star < 70; star += 1) {
+    const x = (star * 271 + 31) % 1600;
+    const y = (star * 97 + 23) % 280;
+    panoramaContext.globalAlpha = 0.2 + ((star * 13) % 7) * 0.08;
+    panoramaContext.fillRect(x, y, 3, 3);
+  }
+  panoramaContext.globalAlpha = 1;
+  panoramaContext.fillStyle = "#56494e";
+  panoramaContext.beginPath();
+  panoramaContext.moveTo(0, 500);
+  for (let x = 0; x <= 1600; x += 100) {
+    panoramaContext.lineTo(x, 460 + ((x * 17) % 70));
+  }
+  panoramaContext.lineTo(1600, 800);
+  panoramaContext.lineTo(0, 800);
+  panoramaContext.closePath();
+  panoramaContext.fill();
+  panoramaContext.fillStyle = "#f4e5cf";
+  panoramaContext.fillRect(0, 565, 1600, 125);
+  panoramaContext.fillStyle = "#e9dbc6";
+  for (let tower = 0; tower < 6; tower += 1) {
+    const x = 135 + tower * 255;
+    panoramaContext.fillRect(x, 330 + (tower % 3) * 28, 29, 290);
+    panoramaContext.fillRect(x - 15, 330 + (tower % 3) * 28, 59, 18);
+    panoramaContext.beginPath();
+    panoramaContext.moveTo(x - 11, 330 + (tower % 3) * 28);
+    panoramaContext.lineTo(x + 14, 273 + (tower % 3) * 28);
+    panoramaContext.lineTo(x + 39, 330 + (tower % 3) * 28);
+    panoramaContext.closePath();
+    panoramaContext.fill();
+    panoramaContext.fillStyle = "#a98660";
+    panoramaContext.fillRect(x + 12, 300 + (tower % 3) * 28, 4, 275);
+    panoramaContext.fillStyle = "#e9dbc6";
+  }
+  panoramaContext.fillStyle = "#e7d8c0";
+  panoramaContext.fillRect(460, 425, 690, 205);
+  panoramaContext.fillStyle = "#c6aa87";
+  for (let arch = 0; arch < 9; arch += 1) {
+    const x = 485 + arch * 75;
+    panoramaContext.fillRect(x, 464, 46, 166);
+    panoramaContext.beginPath();
+    panoramaContext.arc(x + 23, 464, 23, Math.PI, 0);
+    panoramaContext.fill();
+  }
+  panoramaContext.fillStyle = "#17191d";
+  panoramaContext.fillRect(704, 462, 190, 166);
+  panoramaContext.fillStyle = "#d9b560";
+  panoramaContext.fillRect(704, 487, 190, 15);
+  panoramaContext.fillStyle = "#f1d584";
+  panoramaContext.fillRect(704, 487, 190, 4);
+  panoramaContext.strokeStyle = "rgba(255,248,225,.55)";
+  panoramaContext.lineWidth = 3;
+  panoramaContext.beginPath();
+  panoramaContext.ellipse(800, 675, 530, 45, 0, 0, Math.PI * 2);
+  panoramaContext.stroke();
+  const panoramaTexture = new THREE.CanvasTexture(panoramaCanvas);
+  panoramaTexture.colorSpace = THREE.SRGBColorSpace;
+  const archShape = new THREE.Shape();
+  archShape.moveTo(-4.35, 0);
+  archShape.lineTo(-4.35, 2.35);
+  archShape.bezierCurveTo(-4.35, 4.15, 4.35, 4.15, 4.35, 2.35);
+  archShape.lineTo(4.35, 0);
+  archShape.closePath();
+  const archGeometry = new THREE.ShapeGeometry(archShape, 32);
+  const panoramaWindow = new THREE.Mesh(
+    archGeometry,
+    new THREE.MeshBasicMaterial({ map: panoramaTexture, side: THREE.DoubleSide })
+  );
+  panoramaWindow.position.set(0, FLOOR_HEIGHT, -HALF_LENGTH + 0.09);
+  scene.add(panoramaWindow);
+  const windowOutline = new THREE.Mesh(
+    new THREE.ShapeGeometry(archShape, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xd5ad64,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.16
+    })
+  );
+  windowOutline.position.set(0, FLOOR_HEIGHT, -HALF_LENGTH + 0.055);
+  windowOutline.scale.set(1.035, 1.035, 1);
+  scene.add(windowOutline);
+  const glass = new THREE.Mesh(
+    archGeometry,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffe6ce,
+      transparent: true,
+      opacity: 0.12,
+      roughness: 0.1,
+      metalness: 0.06,
+      side: THREE.DoubleSide
+    })
+  );
+  glass.position.set(0, FLOOR_HEIGHT, -HALF_LENGTH + 0.015);
+  scene.add(glass);
+  for (const x of [-2.2, 0, 2.2]) {
+    const mullion = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 3.25, 0.055),
+      goldMaterial
+    );
+    mullion.position.set(x, FLOOR_HEIGHT + 1.62, -HALF_LENGTH + 0.035);
+    scene.add(mullion);
+  }
+  const courtyard = new THREE.Mesh(
+    new THREE.CircleGeometry(4.05, 48),
+    new THREE.MeshStandardMaterial({
+      color: 0xe9e0d2,
+      roughness: 0.25,
+      metalness: 0.08
+    })
+  );
+  courtyard.rotation.x = -Math.PI / 2;
+  courtyard.position.set(0, FLOOR_HEIGHT + 0.035, -HALF_LENGTH + 1.55);
+  scene.add(courtyard);
+  const kaabaCenterZ = -HALF_LENGTH + 0.48;
+  const kaaba = new THREE.Mesh(
+    new THREE.BoxGeometry(1.72, 1.8, 1.52),
+    new THREE.MeshStandardMaterial({
+      color: 0x111216,
+      roughness: 0.78,
+      metalness: 0.04
+    })
+  );
+  kaaba.position.set(0, FLOOR_HEIGHT + 1.06, kaabaCenterZ);
+  scene.add(kaaba);
+  const kaabaBelt = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 0.13, 1.55),
+    new THREE.MeshStandardMaterial({
+      color: 0xd7b75e,
+      emissive: 0x4b3512,
+      emissiveIntensity: 0.25,
+      metalness: 0.82,
+      roughness: 0.28
+    })
+  );
+  kaabaBelt.position.set(0, FLOOR_HEIGHT + 1.55, kaabaCenterZ);
+  scene.add(kaabaBelt);
+  const kaabaDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.39, 0.82, 0.035),
+    new THREE.MeshStandardMaterial({
+      color: 0xb48a3c,
+      metalness: 0.8,
+      roughness: 0.32,
+      emissive: 0x291b08,
+      emissiveIntensity: 0.2
+    })
+  );
+  kaabaDoor.position.set(-0.43, FLOOR_HEIGHT + 0.66, kaabaCenterZ + 0.78);
+  scene.add(kaabaDoor);
+  for (const x of [-3.15, 3.15]) {
+    const minaret = new THREE.Group();
+    minaret.position.set(x, FLOOR_HEIGHT, -HALF_LENGTH + 0.42);
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.18, 2.8, 18),
+      new THREE.MeshStandardMaterial({ color: 0xf0e3ce, roughness: 0.38 })
+    );
+    shaft.position.y = 1.42;
+    minaret.add(shaft);
+    const balcony = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.26, 0.22, 0.1, 18),
+      goldMaterial
+    );
+    balcony.position.y = 2.18;
+    minaret.add(balcony);
+    const crown = new THREE.Mesh(
+      new THREE.ConeGeometry(0.2, 0.48, 18),
+      new THREE.MeshStandardMaterial({
+        color: 0xd2ad66,
+        metalness: 0.72,
+        roughness: 0.24,
+        emissive: 0x5c3f19,
+        emissiveIntensity: 0.18
+      })
+    );
+    crown.position.y = 3.04;
+    minaret.add(crown);
+    scene.add(minaret);
+  }
+  const sacredGlow = new THREE.PointLight(0xffd49a, 18, 12, 1.8);
+  sacredGlow.position.set(0, FLOOR_HEIGHT + 3.2, kaabaCenterZ + 1.2);
+  scene.add(sacredGlow);
+
   const columnMaterial = new THREE.MeshStandardMaterial({
     color: 0xe4d2b2,
     roughness: 0.48,
@@ -239,6 +562,84 @@
     for (let z = -HALF_LENGTH + 4; z < HALF_LENGTH - 2; z += 10) {
       addColumn(side * (ROOM_WIDTH / 2 - 0.82), z);
     }
+  }
+
+  const sofaMaterials = [
+    new THREE.MeshStandardMaterial({ color: 0x7d4639, roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ color: 0xd8bd97, roughness: 0.8 })
+  ];
+  function addSofa(x, z, y, facing = 0) {
+    const sofa = new THREE.Group();
+    sofa.position.set(x, y, z);
+    sofa.rotation.y = facing;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 1.15), sofaMaterials[0]);
+    base.position.y = 0.48;
+    sofa.add(base);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.24), sofaMaterials[0]);
+    back.position.set(0, 1.07, 0.45);
+    sofa.add(back);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 1.08), sofaMaterials[0]);
+      arm.position.set(side * 1.47, 0.77, 0);
+      sofa.add(arm);
+      const cushion = new THREE.Mesh(
+        new THREE.BoxGeometry(1.35, 0.2, 0.83),
+        sofaMaterials[1]
+      );
+      cushion.position.set(side * 0.72, 0.79, -0.035);
+      sofa.add(cushion);
+      const leg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.36, 0.12),
+        stairRailMaterial
+      );
+      leg.position.set(side * 1.25, 0.18, side * 0.36);
+      sofa.add(leg);
+    }
+    scene.add(sofa);
+  }
+  addSofa(-6.1, -1.5, 0, Math.PI / 2);
+  addSofa(-6.1, 1.5, FLOOR_HEIGHT, Math.PI / 2);
+
+  function addPlant(x, z, y) {
+    const planter = new THREE.Group();
+    planter.position.set(x, y, z);
+    const potMaterial = new THREE.MeshStandardMaterial({
+      color: 0xa8684b,
+      roughness: 0.65
+    });
+    const pot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.43, 0.32, 0.72, 18),
+      potMaterial
+    );
+    pot.position.y = 0.36;
+    planter.add(pot);
+    const soil = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.35, 0.35, 0.06, 18),
+      new THREE.MeshStandardMaterial({ color: 0x493323 })
+    );
+    soil.position.y = 0.74;
+    planter.add(soil);
+    const leafMaterial = new THREE.MeshStandardMaterial({
+      color: 0x567451,
+      roughness: 0.72
+    });
+    for (let leaf = 0; leaf < 7; leaf += 1) {
+      const angle = (Math.PI * 2 * leaf) / 7;
+      const frond = new THREE.Mesh(
+        new THREE.SphereGeometry(0.19, 12, 10),
+        leafMaterial
+      );
+      frond.scale.set(0.65, 2.2, 0.8);
+      frond.position.set(Math.sin(angle) * 0.28, 1.35 + (leaf % 2) * 0.12, Math.cos(angle) * 0.28);
+      frond.rotation.z = Math.cos(angle) * 0.48;
+      frond.rotation.x = -Math.sin(angle) * 0.48;
+      planter.add(frond);
+    }
+    scene.add(planter);
+  }
+  for (const level of [0, FLOOR_HEIGHT]) {
+    addPlant(-7.8, -HALF_LENGTH + 5, level);
+    addPlant(-7.8, HALF_LENGTH - 5, level);
   }
 
   function addChandelier(z) {
@@ -323,19 +724,33 @@
   const imageLoader = new THREE.TextureLoader();
   imageLoader.setCrossOrigin("anonymous");
   const raycastArtworks = [];
-
-  function addArtworkFrame(artwork, index) {
-    const side = index % 2 === 0 ? -1 : 1;
-    const positionInSide = Math.floor(index / 2);
-    const numberOnSide = sideCounts[side === -1 ? 0 : 1];
+  const artworkSlots = displayArtworks.map((artwork, index) => {
+    const level = index % 2;
+    const floorIndex = Math.floor(index / 2);
+    const sideIndex = floorIndex % 2;
+    const numberOnSide = Math.ceil(floorArtworkCounts[level] / 2);
+    const positionInSide = Math.floor(floorIndex / 2);
     const spacing = numberOnSide > 1
       ? (ROOM_LENGTH - 18) / (numberOnSide - 1)
       : 0;
-    const z = numberOnSide > 1
-      ? -HALF_LENGTH + 9 + positionInSide * spacing
-      : 0;
+    return {
+      level,
+      side: sideIndex === 0 ? -1 : 1,
+      z: numberOnSide > 1
+        ? -HALF_LENGTH + 9 + positionInSide * spacing
+        : 0
+    };
+  });
+
+  function addArtworkFrame(artwork, index) {
+    const slot = artworkSlots[index];
+    const { level, side, z } = slot;
     const group = new THREE.Group();
-    group.position.set(side * (ROOM_WIDTH / 2 - 0.2), 3.72, z);
+    group.position.set(
+      side * (ROOM_WIDTH / 2 - 0.2),
+      level ? 6.35 : 2.35,
+      z
+    );
     group.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
 
     const outer = new THREE.Mesh(
@@ -398,8 +813,16 @@
     }
 
     const spotlight = new THREE.SpotLight(0xffd28b, 64, 15, Math.PI / 5, 0.7, 1.4);
-    spotlight.position.set(side * (ROOM_WIDTH / 2 - 1.4), 7.65, z - 0.5);
-    spotlight.target.position.set(side * (ROOM_WIDTH / 2 - 0.1), 3.72, z);
+    spotlight.position.set(
+      side * (ROOM_WIDTH / 2 - 1.4),
+      level ? 8.15 : 4.05,
+      z - 0.5
+    );
+    spotlight.target.position.set(
+      side * (ROOM_WIDTH / 2 - 0.1),
+      level ? 6.35 : 2.35,
+      z
+    );
     scene.add(spotlight, spotlight.target);
   }
 
@@ -447,14 +870,15 @@
   const bannerTexture = new THREE.CanvasTexture(bannerCanvas);
   bannerTexture.colorSpace = THREE.SRGBColorSpace;
   const banner = new THREE.Mesh(
-    new THREE.PlaneGeometry(12, 4.8),
+    new THREE.PlaneGeometry(10, 3.8),
     new THREE.MeshStandardMaterial({
       map: bannerTexture,
       roughness: 0.5,
       metalness: 0.16
     })
   );
-  banner.position.set(0, 4.65, -HALF_LENGTH + 0.16);
+  banner.position.set(0, 2.1, HALF_LENGTH - 0.16);
+  banner.rotation.y = Math.PI;
   scene.add(banner);
 
   const penguin = new THREE.Group();
@@ -546,6 +970,7 @@
   const wingPivots = [];
   for (const side of [-1, 1]) {
     const wingPivot = new THREE.Group();
+    wingPivot.name = side < 0 ? "wing-left" : "wing-right";
     wingPivot.position.set(side * 0.49, 1.25, -0.01);
     const wing = new THREE.Mesh(
       new THREE.SphereGeometry(0.34, 24, 18),
@@ -559,19 +984,54 @@
     wingPivots.push({ pivot: wingPivot, side });
   }
 
+  const boyBow = new THREE.Group();
   const bowLeft = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), bowMaterial);
   bowLeft.scale.set(1.15, 0.7, 0.45);
   bowLeft.position.set(-0.115, 1.38, -0.48);
-  penguinVisual.add(bowLeft);
+  boyBow.add(bowLeft);
   const bowRight = bowLeft.clone();
   bowRight.position.x = 0.115;
-  penguinVisual.add(bowRight);
+  boyBow.add(bowRight);
   const bowCenter = new THREE.Mesh(
     new THREE.SphereGeometry(0.07, 16, 12),
     goldMaterial
   );
   bowCenter.position.set(0, 1.38, -0.51);
-  penguinVisual.add(bowCenter);
+  boyBow.add(bowCenter);
+  boyBow.name = "boy-bow";
+  penguinVisual.add(boyBow);
+
+  const girlBow = new THREE.Group();
+  const pinkMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf076a5,
+    roughness: 0.38
+  });
+  for (const side of [-1, 1]) {
+    const bowLoop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 16, 12),
+      pinkMaterial
+    );
+    bowLoop.scale.set(1.1, 0.7, 0.45);
+    bowLoop.position.set(side * 0.12, 2.19, -0.1);
+    bowLoop.rotation.z = side * -0.3;
+    girlBow.add(bowLoop);
+  }
+  const bowKnot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xffc4d8, roughness: 0.3 })
+  );
+  bowKnot.position.set(0, 2.18, -0.17);
+  girlBow.add(bowKnot);
+  const headband = new THREE.Mesh(
+    new THREE.TorusGeometry(0.31, 0.035, 8, 24, Math.PI),
+    pinkMaterial
+  );
+  headband.position.set(0, 2.08, -0.04);
+  headband.rotation.x = Math.PI / 2;
+  girlBow.add(headband);
+  girlBow.name = "girl-bow";
+  girlBow.visible = false;
+  penguinVisual.add(girlBow);
 
   const feet = [];
   for (const side of [-1, 1]) {
@@ -588,6 +1048,177 @@
   }
 
   scene.add(penguin);
+
+  function makeTextSprite(text, bubble = false) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = bubble ? 128 : 96;
+    const context = canvas.getContext("2d");
+    context.fillStyle = bubble ? "rgba(255,249,239,.96)" : "rgba(35,25,20,.91)";
+    context.beginPath();
+    context.roundRect(8, 8, 496, canvas.height - 16, 38);
+    context.fill();
+    context.strokeStyle = bubble ? "#d2ae76" : "rgba(245,211,148,.85)";
+    context.lineWidth = 5;
+    context.stroke();
+    context.fillStyle = bubble ? "#493427" : "#fff5e3";
+    context.font = bubble ? "600 34px sans-serif" : "600 38px sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(text).slice(0, bubble ? 50 : 32), 256, canvas.height / 2, 450);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false
+    }));
+    sprite.scale.set(bubble ? 2.8 : 2.45, bubble ? 0.7 : 0.46, 1);
+    return sprite;
+  }
+
+  const nameBadge = makeTextSprite("Mehmon");
+  nameBadge.position.set(0, 2.8, 0);
+  penguin.add(nameBadge);
+  const localBubble = makeTextSprite("", true);
+  localBubble.position.set(0, 3.48, 0);
+  localBubble.visible = false;
+  penguin.add(localBubble);
+  let localBubbleUntil = 0;
+  const remotePlayers = new Map();
+  let followTargetId = null;
+  let selectedPlayerId = null;
+  let localReactionUntil = 0;
+
+  function createRemotePlayer(participant) {
+    const group = new THREE.Group();
+    const visual = penguinVisual.clone(true);
+    visual.getObjectByName("boy-bow").visible = participant.gender === "boy";
+    visual.getObjectByName("girl-bow").visible = participant.gender === "girl";
+    group.add(visual);
+    const badge = makeTextSprite(participant.name);
+    badge.position.set(0, 2.8, 0);
+    group.add(badge);
+    const bubble = makeTextSprite("", true);
+    bubble.position.set(0, 3.48, 0);
+    bubble.visible = false;
+    group.add(bubble);
+    scene.add(group);
+    return {
+      group,
+      badge,
+      bubble,
+      target: new THREE.Vector3(),
+      targetYaw: 0,
+      name: participant.name,
+      gender: participant.gender,
+      lastReactionAt: participant.reaction_at,
+      reactionUntil: 0,
+      bubbleUntil: 0
+    };
+  }
+
+  function syncRemotePlayers(participants, ownId) {
+    const activeIds = new Set();
+    for (const participant of participants) {
+      const id = String(participant.id);
+      if (id === ownId) continue;
+      activeIds.add(id);
+      let avatar = remotePlayers.get(id);
+      if (!avatar) {
+        avatar = createRemotePlayer(participant);
+        remotePlayers.set(id, avatar);
+      }
+      if (avatar.gender !== participant.gender) {
+        avatar.group.getObjectByName("boy-bow").visible = participant.gender === "boy";
+        avatar.group.getObjectByName("girl-bow").visible = participant.gender === "girl";
+        avatar.gender = participant.gender;
+      }
+      avatar.target.set(participant.x, participant.y, participant.z);
+      avatar.targetYaw = participant.yaw;
+      if (avatar.name !== participant.name) {
+        avatar.badge.material.map.dispose();
+        const newBadge = makeTextSprite(participant.name);
+        avatar.badge.material.map = newBadge.material.map;
+        avatar.badge.material.needsUpdate = true;
+        newBadge.material.dispose();
+        avatar.name = participant.name;
+      }
+      if (participant.reaction_at && participant.reaction_at !== avatar.lastReactionAt) {
+        avatar.lastReactionAt = participant.reaction_at;
+        avatar.reactionUntil = performance.now() + 900;
+        const reactionText = {
+          wave: "👋",
+          heart: "💛",
+          happy: "🎉"
+        }[participant.reaction];
+        if (reactionText) {
+          setChatBubble(id, reactionText);
+        }
+      }
+    }
+    for (const [id, avatar] of remotePlayers) {
+      if (activeIds.has(id)) continue;
+      scene.remove(avatar.group);
+      avatar.group.traverse((object) => {
+        if (object.isSprite && object.material.map) object.material.map.dispose();
+      });
+      remotePlayers.delete(id);
+      if (followTargetId === id) followTargetId = null;
+    }
+  }
+
+  function setChatBubble(participantId, text) {
+    const avatar = participantId === "self" ? null : remotePlayers.get(String(participantId));
+    const bubble = avatar ? avatar.bubble : localBubble;
+    bubble.material.map.dispose();
+    const nextBubble = makeTextSprite(text, true);
+    bubble.material.map = nextBubble.material.map;
+    bubble.material.needsUpdate = true;
+    nextBubble.material.dispose();
+    bubble.visible = true;
+    if (avatar) avatar.bubbleUntil = performance.now() + 5000;
+    else localBubbleUntil = performance.now() + 5000;
+  }
+
+  const playerProfile = { name: "Mehmon", gender: "boy" };
+  function setPlayerProfile(name, gender) {
+    playerProfile.name = name;
+    playerProfile.gender = gender;
+    boyBow.visible = gender === "boy";
+    girlBow.visible = gender === "girl";
+    nameBadge.material.map.dispose();
+    const nextBadge = makeTextSprite(name);
+    nameBadge.material.map = nextBadge.material.map;
+    nameBadge.material.needsUpdate = true;
+    nextBadge.material.dispose();
+  }
+
+  function setFollowTarget(participantId) {
+    followTargetId = participantId ? String(participantId) : null;
+  }
+
+  function playReaction(reaction) {
+    const reactionText = { wave: "👋", heart: "💛", happy: "🎉" }[reaction];
+    if (!reactionText) return;
+    localReactionUntil = performance.now() + 900;
+    setChatBubble("self", reactionText);
+  }
+
+  window.MuseumGame = {
+    setPlayerProfile,
+    syncRemotePlayers,
+    setChatBubble,
+    setFollowTarget,
+    playReaction,
+    getState: () => ({
+      x: penguin.position.x,
+      y: penguin.position.y,
+      z: penguin.position.z,
+      yaw: penguin.rotation.y,
+      floor: penguin.position.y >= FLOOR_HEIGHT / 2 ? 2 : 1
+    })
+  };
 
   const softShadow = new THREE.Mesh(
     new THREE.CircleGeometry(0.74, 32),
@@ -623,7 +1254,7 @@
     const horizontalDistance = distance * Math.cos(cameraPitch);
     cameraTarget.set(
       penguin.position.x,
-      1.22,
+      penguin.position.y + 1.22,
       penguin.position.z
     );
     desiredCameraPosition.set(
@@ -633,14 +1264,22 @@
     );
     camera.position.lerp(desiredCameraPosition, 0.14);
     camera.lookAt(cameraTarget);
-    softShadow.position.x = penguin.position.x;
-    softShadow.position.z = penguin.position.z;
+    softShadow.position.set(
+      penguin.position.x,
+      penguin.position.y + 0.008,
+      penguin.position.z
+    );
   }
 
   updateCamera();
 
   function onPointerDown(event) {
-    if (event.target.closest && event.target.closest(".museum-hud, .artwork-modal")) return;
+    if (
+      event.target.closest
+      && event.target.closest(
+        ".museum-hud, .artwork-modal, .invite-modal, .social-bar, .chat-panel, .entry-screen, .participant-card"
+      )
+    ) return;
     if (isTouch && event.clientX < window.innerWidth * 0.4) return;
     pointerDown = true;
     pointerDragged = false;
@@ -675,10 +1314,33 @@
       renderer.domElement.releasePointerCapture(event.pointerId);
     }
 
-    if (!pointerDragged && raycastArtworks.length) {
+    if (!pointerDragged) {
       pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(event.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
+      const remoteHit = raycaster.intersectObjects(
+        Array.from(remotePlayers.values()).map((avatar) => avatar.group),
+        true
+      )[0];
+      if (remoteHit) {
+        let selectedGroup = remoteHit.object;
+        while (selectedGroup.parent && selectedGroup.parent !== scene) {
+          selectedGroup = selectedGroup.parent;
+        }
+        const selected = Array.from(remotePlayers.entries()).find(
+          ([, avatar]) => avatar.group === selectedGroup
+        );
+        if (selected) {
+          selectedPlayerId = selected[0];
+          window.dispatchEvent(new CustomEvent("museum:player-selected", {
+            detail: { id: selectedPlayerId, name: selected[1].name }
+          }));
+          pointerId = null;
+          return;
+        }
+      }
+      selectedPlayerId = null;
+      window.dispatchEvent(new CustomEvent("museum:player-deselected"));
       const intersected = raycaster.intersectObjects(
         raycastArtworks.map((item) => item.mesh),
         false
@@ -710,6 +1372,10 @@
     if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
+      if (followTargetId) {
+        followTargetId = null;
+        window.dispatchEvent(new CustomEvent("museum:follow-stopped"));
+      }
     }
   });
   window.addEventListener("keyup", (event) => keys.delete(event.code));
@@ -725,6 +1391,10 @@
       restOpacity: 0.75
     });
     joystick.on("move", (event, data) => {
+      if (followTargetId) {
+        followTargetId = null;
+        window.dispatchEvent(new CustomEvent("museum:follow-stopped"));
+      }
       joystickInput.x = data.vector.x;
       joystickInput.y = data.vector.y;
     });
@@ -784,6 +1454,76 @@
   const forward = new THREE.Vector3();
   const right = new THREE.Vector3();
   const moveDirection = new THREE.Vector3();
+  const floorIndicator = document.getElementById("floor-indicator");
+
+  function getStairLocation(x, z) {
+    const dx = x - STAIR_CENTER_X;
+    const dz = STAIR_CENTER_Z - z;
+    const radius = Math.hypot(dx, dz);
+    let angle = Math.atan2(dx, dz);
+    if (angle < 0) angle += Math.PI * 2;
+    if (
+      angle <= Math.PI
+      && radius >= STAIR_INNER_RADIUS
+      && radius <= STAIR_OUTER_RADIUS
+    ) {
+      return { radius, angle };
+    }
+    return null;
+  }
+
+  function getFloorHeight(x, z, currentHeight) {
+    const stair = getStairLocation(x, z);
+    if (stair) return FLOOR_HEIGHT * (stair.angle / Math.PI);
+    return currentHeight >= FLOOR_HEIGHT / 2 ? FLOOR_HEIGHT : 0;
+  }
+
+  function isUpperFloorOpening(x, z) {
+    return (
+      x > stairOpeningLeft
+      && x < stairOpeningRight
+      && Math.abs(z) < 4.55
+      && !getStairLocation(x, z)
+    );
+  }
+
+  function getFollowWaypoint(target) {
+    const targetFloor = target.target.y >= FLOOR_HEIGHT / 2 ? 2 : 1;
+    const currentFloor = penguin.position.y >= FLOOR_HEIGHT / 2 ? 2 : 1;
+    const stair = getStairLocation(penguin.position.x, penguin.position.z);
+    if (
+      stair
+      && (
+        (targetFloor === 2 && stair.angle < Math.PI - 0.15)
+        || (targetFloor === 1 && stair.angle > 0.15)
+      )
+    ) {
+      const nextAngle = THREE.MathUtils.clamp(
+        stair.angle + (targetFloor === 2 ? 0.45 : -0.45),
+        0,
+        Math.PI
+      );
+      return new THREE.Vector3(
+        STAIR_CENTER_X + Math.sin(nextAngle) * stair.radius,
+        FLOOR_HEIGHT * (nextAngle / Math.PI),
+        STAIR_CENTER_Z - Math.cos(nextAngle) * stair.radius
+      );
+    }
+    if (targetFloor !== currentFloor) {
+      return new THREE.Vector3(
+        STAIR_CENTER_X,
+        targetFloor > currentFloor ? 0 : FLOOR_HEIGHT,
+        targetFloor > currentFloor
+          ? STAIR_CENTER_Z - (STAIR_INNER_RADIUS + STAIR_OUTER_RADIUS) / 2
+          : STAIR_CENTER_Z + (STAIR_INNER_RADIUS + STAIR_OUTER_RADIUS) / 2
+      );
+    }
+    return new THREE.Vector3(
+      target.target.x + Math.sin(target.targetYaw) * 1.55,
+      target.target.y,
+      target.target.z + Math.cos(target.targetYaw) * 1.55
+    );
+  }
 
   function animate() {
     requestAnimationFrame(animate);
@@ -799,29 +1539,68 @@
       - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)
       + joystickInput.x
     );
+    const hasManualInput = Math.abs(forwardInput) + Math.abs(sideInput) > 0.04;
 
-    forward.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
-    right.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
-    moveDirection
-      .copy(forward)
-      .multiplyScalar(forwardInput)
-      .addScaledVector(right, sideInput);
+    if (hasManualInput) {
+      forward.set(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+      right.set(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+      moveDirection
+        .copy(forward)
+        .multiplyScalar(forwardInput)
+        .addScaledVector(right, sideInput);
+    } else {
+      const target = followTargetId ? remotePlayers.get(followTargetId) : null;
+      if (target) {
+        const waypoint = getFollowWaypoint(target);
+        moveDirection.set(
+          waypoint.x - penguin.position.x,
+          0,
+          waypoint.z - penguin.position.z
+        );
+        if (moveDirection.lengthSq() < 1.45) moveDirection.set(0, 0, 0);
+      } else {
+        moveDirection.set(0, 0, 0);
+      }
+    }
 
     const isMoving = moveDirection.lengthSq() > 0.015;
     if (isMoving) {
       if (moveDirection.lengthSq() > 1) moveDirection.normalize();
-      penguin.position.addScaledVector(moveDirection, delta * 3.25);
-      penguin.position.x = THREE.MathUtils.clamp(
-        penguin.position.x,
+      const previousX = penguin.position.x;
+      const previousY = penguin.position.y;
+      const previousZ = penguin.position.z;
+      const nextX = THREE.MathUtils.clamp(
+        previousX + moveDirection.x * delta * 3.25,
         -ROOM_WIDTH / 2 + 1.55,
         ROOM_WIDTH / 2 - 1.55
       );
-      penguin.position.z = THREE.MathUtils.clamp(
-        penguin.position.z,
+      const nextZ = THREE.MathUtils.clamp(
+        previousZ + moveDirection.z * delta * 3.25,
         -HALF_LENGTH + 2,
         HALF_LENGTH - 2
       );
-      penguin.rotation.y = Math.atan2(-moveDirection.x, -moveDirection.z);
+      const nextY = getFloorHeight(nextX, nextZ, previousY);
+      const previousStair = getStairLocation(previousX, previousZ);
+      const candidateDx = nextX - STAIR_CENTER_X;
+      const candidateDz = STAIR_CENTER_Z - nextZ;
+      let candidateAngle = Math.atan2(candidateDx, candidateDz);
+      if (candidateAngle < 0) candidateAngle += Math.PI * 2;
+      const candidateRadius = Math.hypot(candidateDx, candidateDz);
+      const crossesStairRail = previousStair
+        && previousStair.angle > 0.15
+        && previousStair.angle < Math.PI - 0.15
+        && (
+          candidateAngle > Math.PI
+          || candidateRadius < STAIR_INNER_RADIUS
+          || candidateRadius > STAIR_OUTER_RADIUS
+        );
+      if (
+        !crossesStairRail
+        && !(nextY >= FLOOR_HEIGHT / 2 && isUpperFloorOpening(nextX, nextZ))
+      ) {
+        penguin.position.set(nextX, nextY, nextZ);
+        penguin.rotation.y = Math.atan2(-moveDirection.x, -moveDirection.z);
+      }
     }
 
     if (isMoving) {
@@ -843,6 +1622,36 @@
       });
     }
 
+    const now = performance.now();
+    if (localReactionUntil > now) {
+      penguinVisual.position.y = Math.abs(
+        Math.sin((localReactionUntil - now) / 900 * Math.PI)
+      ) * 0.48;
+      wingPivots.forEach(({ pivot, side }) => {
+        pivot.rotation.z = side * Math.sin(now / 70) * 0.38;
+      });
+    }
+    if (localBubbleUntil < now) localBubble.visible = false;
+    for (const avatar of remotePlayers.values()) {
+      avatar.group.position.lerp(avatar.target, 1 - Math.exp(-delta * 9));
+      let yawDelta = avatar.targetYaw - avatar.group.rotation.y;
+      yawDelta = Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta));
+      avatar.group.rotation.y += yawDelta * Math.min(1, delta * 9);
+      const visual = avatar.group.children[0];
+      if (avatar.reactionUntil > now) {
+        visual.position.y = Math.abs(Math.sin((avatar.reactionUntil - now) / 900 * Math.PI)) * 0.48;
+        const wingAngle = Math.sin(now / 70) * 0.38;
+        visual.children.forEach((child) => {
+          if (child.name.startsWith("wing-")) child.rotation.z = wingAngle;
+        });
+      } else {
+        visual.position.y = Math.sin(time * 2.2) * 0.018;
+      }
+      if (avatar.bubbleUntil < now) avatar.bubble.visible = false;
+    }
+    floorIndicator.textContent = penguin.position.y >= FLOOR_HEIGHT / 2
+      ? "2-QAVAT · ESDALIKLAR GALEREYASI"
+      : "1-QAVAT · ESDALIKLAR GALEREYASI";
     updateCamera();
     renderer.render(scene, camera);
   }

@@ -17,7 +17,7 @@
       <span class="hud-brand-mark">✦</span>
       <span>MEHRIBON OILAM<small>VIRTUAL GALEREYA</small></span>
     </a>
-    <div class="hud-actions">
+    <div class="hud-actions hud-settings">
       <button class="hud-button" id="theme-toggle" type="button" aria-pressed="false">
         <span class="hud-icon" aria-hidden="true">☼</span><span class="hud-label">Kunduzgi rejim</span>
       </button>
@@ -32,15 +32,41 @@
         </button>
       {% endif %}
     </div>
+    <div class="hud-top-right">
+      <span class="online-count" id="online-count" aria-live="polite">Onlayn: 0</span>
+      <a class="hud-button" href="/admin/">Admin panel</a>
+      <button class="hud-button invite-button" id="invite-open" type="button">Taklif qilish / QR</button>
+    </div>
   </header>
 
   <div class="museum-footer">
     <span id="room-hint">W A S D bilan yuring · Sichqoncha yoki o‘ng tomonni surib qarang</span>
     <span class="footer-divider"></span>
-    <span>ESDALIKLAR GALEREYASI</span>
+    <span id="floor-indicator">1-QAVAT · ESDALIKLAR GALEREYASI</span>
   </div>
   <div id="joystick-zone" class="joystick-zone" aria-label="Virtual harakat joystigi"></div>
   <div id="look-zone" class="look-zone" aria-hidden="true"></div>
+
+  <nav class="social-bar" aria-label="Muzeydagi tezkor amallar">
+    <button class="social-button" id="chat-toggle" type="button" aria-expanded="false">Chat</button>
+    <button class="social-button reaction-button" data-reaction="wave" type="button" aria-label="Qo‘l silkitish">👋</button>
+    <button class="social-button reaction-button" data-reaction="heart" type="button" aria-label="Yurakcha">💛</button>
+    <button class="social-button reaction-button" data-reaction="happy" type="button" aria-label="Quvonish">🎉</button>
+  </nav>
+
+  <aside class="chat-panel" id="chat-panel" aria-label="Jonli chat" hidden>
+    <div class="chat-heading"><strong>Jonli suhbat</strong><button class="chat-close" id="chat-close" type="button" aria-label="Chatni yopish">×</button></div>
+    <ol class="chat-messages" id="chat-messages" aria-live="polite"></ol>
+    <form class="chat-form" id="chat-form">
+      <input id="chat-input" type="text" maxlength="300" placeholder="Xabar yozing..." autocomplete="off" aria-label="Chat xabari">
+      <button type="submit" aria-label="Yuborish">➤</button>
+    </form>
+  </aside>
+
+  <div class="participant-card" id="participant-card" hidden>
+    <span id="selected-participant"></span>
+    <button id="follow-button" type="button">Ergashish</button>
+  </div>
 
   <dialog class="artwork-modal" id="artwork-modal">
     <button class="modal-close" type="button" aria-label="Yopish">×</button>
@@ -50,6 +76,50 @@
     <p id="modal-caption"></p>
   </dialog>
 
+  <dialog class="invite-modal" id="invite-modal">
+    <button class="modal-close" id="invite-close" type="button" aria-label="Yopish">×</button>
+    <p class="invite-kicker">DO‘STLARINGIZNI TAKLIF QILING</p>
+    <h2>Muzeyni birga tomosha qiling</h2>
+    <img class="invite-qr" src="{{ qr_code_data }}" alt="Virtual muzeyga kirish QR-kodi">
+    <div class="invite-link-row"><input id="invite-url" type="url" readonly><button id="copy-invite" type="button">Havolani nusxalash</button></div>
+    <p id="copy-feedback" role="status"></p>
+  </dialog>
+
+  <section class="entry-screen" id="entry-screen" aria-labelledby="entry-title">
+    <form class="entry-card" id="entry-form">
+      {% csrf_token %}
+      <p class="entry-kicker">MEHRIBON OILAM · VIRTUAL MUZEY</p>
+      <h1 id="entry-title">Birga eslaymiz</h1>
+      <p class="entry-copy">O‘zingizga yoqqan pingvinni tanlab, muzeyga kiring.</p>
+      <div class="penguin-choices" role="group" aria-label="Pingvin tanlang">
+        <button class="penguin-choice is-selected" type="button" data-gender="boy" aria-pressed="true">
+          <svg class="choice-penguin" viewBox="0 0 100 120" aria-hidden="true">
+            <ellipse cx="50" cy="68" rx="33" ry="43" fill="#19222c"/><ellipse cx="50" cy="75" rx="21" ry="31" fill="#fff5e8"/>
+            <circle cx="50" cy="34" r="25" fill="#19222c"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="59" cy="31" r="5" fill="#fff"/>
+            <circle cx="42" cy="32" r="2.5"/><circle cx="60" cy="32" r="2.5"/><path d="M45 42 55 42 50 50Z" fill="#ed9636"/>
+            <path d="M40 57 50 63 60 57 57 70 50 74 43 70Z" fill="#c84453"/><circle cx="50" cy="64" r="3" fill="#f3d48f"/>
+            <ellipse cx="38" cy="111" rx="13" ry="5" fill="#ed9636"/><ellipse cx="62" cy="111" rx="13" ry="5" fill="#ed9636"/>
+          </svg>
+          <strong>O‘g‘il bola</strong><span>Kapalak galstuk</span>
+        </button>
+        <button class="penguin-choice" type="button" data-gender="girl" aria-pressed="false">
+          <svg class="choice-penguin" viewBox="0 0 100 120" aria-hidden="true">
+            <ellipse cx="50" cy="68" rx="33" ry="43" fill="#19222c"/><ellipse cx="50" cy="75" rx="21" ry="31" fill="#fff5e8"/>
+            <circle cx="50" cy="34" r="25" fill="#19222c"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="59" cy="31" r="5" fill="#fff"/>
+            <circle cx="42" cy="32" r="2.5"/><circle cx="60" cy="32" r="2.5"/><path d="M45 42 55 42 50 50Z" fill="#ed9636"/>
+            <path d="M68 13c-7-10-19-2-12 5-10-5-14 8-4 12 7-5 15-8 16-17Z" fill="#ed78a5"/><circle cx="61" cy="19" r="3" fill="#ffc0d5"/>
+            <ellipse cx="38" cy="111" rx="13" ry="5" fill="#ed9636"/><ellipse cx="62" cy="111" rx="13" ry="5" fill="#ed9636"/>
+          </svg>
+          <strong>Qiz bola</strong><span>Pushti bantik</span>
+        </button>
+      </div>
+      <label class="entry-label" for="player-name">Ismingizni kiriting</label>
+      <input class="entry-input" id="player-name" name="name" maxlength="32" required autocomplete="nickname" placeholder="Ismingiz">
+      <p class="entry-error" id="entry-error" role="alert"></p>
+      <button class="entry-submit" type="submit">Muzeyga kirish <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+
   {{ exhibition.title|json_script:"room-title" }}
   {{ exhibition.description|json_script:"room-description" }}
   <script id="artworks-json" type="application/json">
@@ -58,16 +128,19 @@
         {
           "title": "{{ art.title|escapejs }}",
           "image": "{{ art.image_url|escapejs }}",
-          "order": {{ art.order }}
+          "order": {{ art.order }},
+          "exhibition": "{{ art.exhibition|escapejs }}"
         }{% if not forloop.last %},{% endif %}
       {% endfor %}
     ]
   </script>
+  {{ multiplayer_urls|json_script:"multiplayer-urls" }}
   <script src="https://cdn.jsdelivr.net/npm/nipplejs@0.10.2/dist/nipplejs.min.js" crossorigin="anonymous"></script>
   <script type="module">
     import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
     window.THREE = THREE;
     await import("{% static 'museum/js/room.js' %}");
+    await import("{% static 'museum/js/multiplayer.js' %}");
   </script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 from io import BytesIO
 import tempfile
@@ -33,7 +34,7 @@ class MuseumViewTests(TestCase):
         self.addCleanup(self.settings_override.disable)
         self.addCleanup(self.media_directory.cleanup)
 
-    def test_homepage_creates_default_exhibition_and_embedded_room_qr(self):
+    def test_homepage_opens_museum_entry_with_invite_qr(self):
         response = self.client.get(reverse("museum:index"))
         exhibition = Exhibition.objects.get(slug="mehribon-oilam")
         qr_code_data = response.context["qr_code_data"]
@@ -44,8 +45,9 @@ class MuseumViewTests(TestCase):
         qr_png = base64.b64decode(qr_code_data.partition(",")[2])
         with Image.open(BytesIO(qr_png)) as qr_image:
             self.assertEqual(qr_image.format, "PNG")
-        self.assertContains(response, 'href="/room/"')
-        self.assertNotContains(response, "Xotiralar xonalari")
+        self.assertContains(response, 'id="entry-screen"')
+        self.assertContains(response, "Taklif qilish / QR")
+        self.assertContains(response, "Ismingizni kiriting")
 
     def test_room_url_creates_default_exhibition_if_not_created_yet(self):
         response = self.client.get(reverse("museum:room_detail"))
@@ -91,6 +93,115 @@ class MuseumViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+
+    def test_room_only_displays_artworks_from_active_exhibitions(self):
+        active = Exhibition.objects.create(slug="faol-korgazma")
+        inactive = Exhibition.objects.create(slug="yopiq-korgazma", is_active=False)
+        active_artwork = Artwork.objects.create(
+            exhibition=active,
+            title="Faol surat",
+            image=SimpleUploadedFile(
+                "active.png",
+                self._png_image_bytes(),
+                content_type="image/png",
+            ),
+        )
+        inactive_artwork = Artwork.objects.create(
+            exhibition=inactive,
+            title="Yopiq surat",
+            image=SimpleUploadedFile(
+                "inactive.png",
+                self._png_image_bytes(),
+                content_type="image/png",
+            ),
+        )
+
+        response = self.client.get(reverse("museum:room_detail"))
+
+        self.assertContains(response, active_artwork.title)
+        self.assertNotContains(response, inactive_artwork.title)
+
+    def test_multiplayer_join_move_chat_and_reaction_are_shared(self):
+        first_client = self.client
+        second_client = self.client_class()
+        join_url = reverse("museum:multiplayer_join")
+        join_payload = {"name": "Aziza", "gender": "girl"}
+        first_join = first_client.post(
+            join_url,
+            data=json.dumps(join_payload),
+            content_type="application/json",
+        )
+        second_join = second_client.post(
+            join_url,
+            data=json.dumps({"name": "Ali", "gender": "boy"}),
+            content_type="application/json",
+        )
+        self.assertEqual(first_join.status_code, 200)
+        self.assertEqual(second_join.status_code, 200)
+
+        move_response = first_client.post(
+            reverse("museum:multiplayer_move"),
+            data=json.dumps({"x": 1.5, "y": 4.2, "z": -3.0, "yaw": 0.6}),
+            content_type="application/json",
+        )
+        chat_response = first_client.post(
+            reverse("museum:multiplayer_chat"),
+            data=json.dumps({"text": "Assalomu alaykum!"}),
+            content_type="application/json",
+        )
+        reaction_response = first_client.post(
+            reverse("museum:multiplayer_reaction"),
+            data=json.dumps({"reaction": "heart"}),
+            content_type="application/json",
+        )
+        state = second_client.get(reverse("museum:multiplayer_state")).json()
+
+        self.assertEqual(move_response.status_code, 200)
+        self.assertEqual(chat_response.status_code, 201)
+        self.assertEqual(reaction_response.status_code, 200)
+        self.assertEqual(len(state["participants"]), 2)
+        first_player = next(
+            player for player in state["participants"]
+            if str(player["id"]) == first_join.json()["id"]
+        )
+        self.assertEqual(first_player["x"], 1.5)
+        self.assertEqual(first_player["y"], 4.2)
+        self.assertEqual(first_player["reaction"], "heart")
+        self.assertEqual(state["messages"][-1]["text"], "Assalomu alaykum!")
+
+    def test_multiplayer_rejects_invalid_character_and_unauthenticated_move(self):
+        join_response = self.client.post(
+            reverse("museum:multiplayer_join"),
+            data=json.dumps({"name": " ", "gender": "unknown"}),
+            content_type="application/json",
+        )
+        malformed_gender = self.client.post(
+            reverse("museum:multiplayer_join"),
+            data=json.dumps({"name": "Aziza", "gender": []}),
+            content_type="application/json",
+        )
+        move_response = self.client.post(
+            reverse("museum:multiplayer_move"),
+            data=json.dumps({"x": 0, "y": 0, "z": 0, "yaw": 0}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(join_response.status_code, 400)
+        self.assertEqual(malformed_gender.status_code, 400)
+        self.assertEqual(move_response.status_code, 401)
+
+        valid_join = self.client.post(
+            reverse("museum:multiplayer_join"),
+            data=json.dumps({"name": "Aziza", "gender": "girl"}),
+            content_type="application/json",
+        )
+        malformed_reaction = self.client.post(
+            reverse("museum:multiplayer_reaction"),
+            data=json.dumps({"reaction": []}),
+            content_type="application/json",
+        )
+        self.assertEqual(valid_join.status_code, 200)
+        self.assertEqual(malformed_reaction.status_code, 400)
 
     def test_media_route_is_registered(self):
         match = resolve("/media/example.png")
