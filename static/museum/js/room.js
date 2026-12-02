@@ -16,12 +16,12 @@
   }
 
   const THREE = window.THREE;
-  const ROOM_WIDTH = 22;
+  const ROOM_WIDTH = 30;
   const FLOOR_HEIGHT = 4.2;
-  const STAIR_CENTER_X = 5;
   const STAIR_CENTER_Z = 0;
-  const STAIR_INNER_RADIUS = 2.45;
-  const STAIR_OUTER_RADIUS = 4.25;
+  const STAIR_CENTERS_X = [-5.25, 5.25];
+  const STAIR_INNER_RADIUS = 2.4;
+  const STAIR_OUTER_RADIUS = 4;
   const displayArtworks = artworks.length
     ? artworks
     : Array.from({ length: 6 }, (_, index) => ({
@@ -35,14 +35,14 @@
     Math.floor(displayArtworks.length / 2)
   ];
   const longestSide = Math.ceil(Math.max(...floorArtworkCounts) / 2);
-  const ROOM_LENGTH = Math.max(36, 20 + Math.max(0, longestSide - 1) * 9);
+  const ROOM_LENGTH = Math.max(48, 30 + Math.max(0, longestSide - 1) * 9);
   const HALF_LENGTH = ROOM_LENGTH / 2;
   const isTouch = window.matchMedia("(pointer: coarse)").matches;
   const scene = new THREE.Scene();
   const nightBackground = new THREE.Color(0x160d0d);
-  const dayBackground = new THREE.Color(0xd8c6a9);
-  scene.background = nightBackground.clone();
-  scene.fog = new THREE.Fog(nightBackground.clone(), ROOM_LENGTH * 0.75, ROOM_LENGTH * 1.8);
+  const dayBackground = new THREE.Color(0xf6efe6);
+  scene.background = dayBackground.clone();
+  scene.fog = new THREE.Fog(dayBackground.clone(), ROOM_LENGTH * 0.9, ROOM_LENGTH * 2.2);
 
   let renderer;
   try {
@@ -67,17 +67,17 @@
     ROOM_LENGTH * 2
   );
   const darkWallMaterial = new THREE.MeshStandardMaterial({
-    color: 0x302020,
+    color: 0x493a31,
     roughness: 0.82
   });
   const brightWallMaterial = new THREE.MeshStandardMaterial({
-    color: 0xf0dfc0,
+    color: 0xf6efe6,
     roughness: 0.92
   });
   const wallMeshes = [];
 
-  scene.add(new THREE.HemisphereLight(0xffe6c1, 0x30201a, 1.25));
-  const warmAmbient = new THREE.AmbientLight(0xffd5a0, 0.72);
+  scene.add(new THREE.HemisphereLight(0xfff3dd, 0x817361, 1.65));
+  const warmAmbient = new THREE.AmbientLight(0xfff1dc, 1.55);
   scene.add(warmAmbient);
 
   function makeWoodTexture() {
@@ -85,25 +85,25 @@
     canvas.width = 512;
     canvas.height = 512;
     const context = canvas.getContext("2d");
-    const colors = ["#59311f", "#714228", "#805032", "#633720", "#8b5a38"];
+    const colors = ["#a8794e", "#bd9062", "#c79b6c", "#ad8057", "#d0a477"];
     const plankHeight = 64;
 
     for (let row = 0; row < 8; row += 1) {
       const y = row * plankHeight;
       context.fillStyle = colors[row % colors.length];
       context.fillRect(0, y, canvas.width, plankHeight - 3);
-      context.fillStyle = "rgba(25, 10, 5, .42)";
+      context.fillStyle = "rgba(60, 35, 18, .24)";
       context.fillRect(0, y + plankHeight - 3, canvas.width, 3);
 
       const offset = row % 2 ? 110 : 0;
       for (let x = -offset; x < canvas.width; x += 220) {
-        context.fillStyle = "rgba(32, 13, 7, .35)";
+        context.fillStyle = "rgba(69, 43, 24, .24)";
         context.fillRect(x, y, 2, plankHeight - 3);
-        context.fillStyle = "rgba(236, 173, 101, .12)";
+        context.fillStyle = "rgba(255, 237, 203, .22)";
         context.fillRect(x + 5, y + 7, 1, plankHeight - 18);
         for (let grain = 0; grain < 7; grain += 1) {
           const grainY = y + 9 + grain * 7;
-          context.strokeStyle = `rgba(27, 11, 6, ${0.08 + (grain % 3) * 0.025})`;
+          context.strokeStyle = `rgba(79, 49, 26, ${0.06 + (grain % 3) * 0.02})`;
           context.lineWidth = 1;
           context.beginPath();
           context.moveTo(x + 12, grainY);
@@ -123,8 +123,8 @@
 
   const floorMaterial = new THREE.MeshStandardMaterial({
     map: makeWoodTexture(),
-    roughness: 0.29,
-    metalness: 0.12
+    roughness: 0.52,
+    metalness: 0.02
   });
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_LENGTH),
@@ -143,8 +143,8 @@
     scene.add(section);
   }
 
-  const stairOpeningLeft = STAIR_CENTER_X - STAIR_OUTER_RADIUS;
-  const stairOpeningRight = STAIR_CENTER_X + STAIR_OUTER_RADIUS;
+  const stairOpeningLeft = STAIR_CENTERS_X[0] - STAIR_OUTER_RADIUS;
+  const stairOpeningRight = STAIR_CENTERS_X[1] + STAIR_OUTER_RADIUS;
   addFloorSection(
     stairOpeningLeft + ROOM_WIDTH / 2,
     ROOM_LENGTH,
@@ -158,161 +158,132 @@
     0
   );
   const stairOpeningWidth = stairOpeningRight - stairOpeningLeft;
+  const mezzanineEndLength = HALF_LENGTH - 4.55;
   for (const side of [-1, 1]) {
-    const length = HALF_LENGTH - 4.55;
     addFloorSection(
       stairOpeningWidth,
-      length,
+      mezzanineEndLength,
       (stairOpeningLeft + stairOpeningRight) / 2,
-      side * (4.55 + length / 2)
+      side * (4.55 + mezzanineEndLength / 2)
     );
   }
-
-  const stairVertices = [];
-  const stairIndices = [];
-  const stairSegments = 48;
-  const radiusSegments = 3;
-  for (let step = 0; step <= stairSegments; step += 1) {
-    const angle = (Math.PI * step) / stairSegments;
-    const y = FLOOR_HEIGHT * (step / stairSegments);
-    for (let radial = 0; radial <= radiusSegments; radial += 1) {
-      const radius = THREE.MathUtils.lerp(
-        STAIR_INNER_RADIUS,
-        STAIR_OUTER_RADIUS,
-        radial / radiusSegments
-      );
-      stairVertices.push(
-        STAIR_CENTER_X + Math.sin(angle) * radius,
-        y,
-        STAIR_CENTER_Z - Math.cos(angle) * radius
-      );
-    }
-  }
-  for (let step = 0; step < stairSegments; step += 1) {
-    for (let radial = 0; radial < radiusSegments; radial += 1) {
-      const first = step * (radiusSegments + 1) + radial;
-      const next = first + radiusSegments + 1;
-      stairIndices.push(first, first + 1, next, first + 1, next + 1, next);
-    }
-  }
-  const stairGeometry = new THREE.BufferGeometry();
-  stairGeometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(stairVertices, 3)
-  );
-  stairGeometry.setIndex(stairIndices);
-  stairGeometry.computeVertexNormals();
-  const stairRamp = new THREE.Mesh(
-    stairGeometry,
-    new THREE.MeshStandardMaterial({
-      map: makeWoodTexture(),
-      roughness: 0.36,
-      side: THREE.DoubleSide
-    })
-  );
-  scene.add(stairRamp);
 
   const stairRailMaterial = new THREE.MeshStandardMaterial({
-    color: 0x9b6b3f,
-    roughness: 0.3,
-    metalness: 0.38
+    color: 0xa97749,
+    roughness: 0.42,
+    metalness: 0.08
   });
-  for (const radius of [STAIR_INNER_RADIUS, STAIR_OUTER_RADIUS]) {
-    const railPoints = [];
-    for (let step = 0; step <= 48; step += 1) {
-      const angle = (Math.PI * step) / 48;
-      railPoints.push(new THREE.Vector3(
-        STAIR_CENTER_X + Math.sin(angle) * radius,
-        FLOOR_HEIGHT * (step / 48) + 0.86,
-        STAIR_CENTER_Z - Math.cos(angle) * radius
+  const stairRampMaterial = new THREE.MeshStandardMaterial({
+    map: makeWoodTexture(),
+    roughness: 0.46,
+    side: THREE.DoubleSide
+  });
+  for (const centerX of STAIR_CENTERS_X) {
+    const stairSide = Math.sign(centerX);
+    const stairVertices = [];
+    const stairIndices = [];
+    const stairSegments = 48;
+    const radiusSegments = 3;
+    for (let step = 0; step <= stairSegments; step += 1) {
+      const angle = (Math.PI * step) / stairSegments;
+      const y = FLOOR_HEIGHT * (step / stairSegments);
+      for (let radial = 0; radial <= radiusSegments; radial += 1) {
+        const radius = THREE.MathUtils.lerp(
+          STAIR_INNER_RADIUS,
+          STAIR_OUTER_RADIUS,
+          radial / radiusSegments
+        );
+        stairVertices.push(
+          centerX + stairSide * Math.sin(angle) * radius,
+          y,
+          STAIR_CENTER_Z - Math.cos(angle) * radius
+        );
+      }
+    }
+    for (let step = 0; step < stairSegments; step += 1) {
+      for (let radial = 0; radial < radiusSegments; radial += 1) {
+        const first = step * (radiusSegments + 1) + radial;
+        const next = first + radiusSegments + 1;
+        stairIndices.push(first, first + 1, next, first + 1, next + 1, next);
+      }
+    }
+    const stairGeometry = new THREE.BufferGeometry();
+    stairGeometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(stairVertices, 3)
+    );
+    stairGeometry.setIndex(stairIndices);
+    stairGeometry.computeVertexNormals();
+    scene.add(new THREE.Mesh(stairGeometry, stairRampMaterial));
+
+    for (const radius of [STAIR_INNER_RADIUS, STAIR_OUTER_RADIUS]) {
+      const railPoints = [];
+      for (let step = 0; step <= 48; step += 1) {
+        const angle = (Math.PI * step) / 48;
+        railPoints.push(new THREE.Vector3(
+          centerX + stairSide * Math.sin(angle) * radius,
+          FLOOR_HEIGHT * (step / 48) + 0.86,
+          STAIR_CENTER_Z - Math.cos(angle) * radius
+        ));
+      }
+      const railCurve = new THREE.CatmullRomCurve3(railPoints);
+      scene.add(new THREE.Mesh(
+        new THREE.TubeGeometry(railCurve, 72, 0.055, 8, false),
+        stairRailMaterial
       ));
     }
-    const railCurve = new THREE.CatmullRomCurve3(railPoints);
-    scene.add(new THREE.Mesh(
-      new THREE.TubeGeometry(railCurve, 72, 0.045, 8, false),
-      stairRailMaterial
-    ));
+    for (let step = 1; step < 24; step += 1) {
+      const angle = (Math.PI * step) / 24;
+      const radius = (STAIR_INNER_RADIUS + STAIR_OUTER_RADIUS) / 2;
+      const tread = new THREE.Mesh(
+        new THREE.BoxGeometry(STAIR_OUTER_RADIUS - STAIR_INNER_RADIUS, 0.07, 0.28),
+        stairRailMaterial
+      );
+      tread.position.set(
+        centerX + stairSide * Math.sin(angle) * radius,
+        FLOOR_HEIGHT * (step / 24),
+        STAIR_CENTER_Z - Math.cos(angle) * radius
+      );
+      tread.rotation.y = Math.PI / 2 - angle;
+      scene.add(tread);
+    }
   }
-  for (let step = 1; step < 24; step += 1) {
-    const angle = (Math.PI * step) / 24;
-    const radius = (STAIR_INNER_RADIUS + STAIR_OUTER_RADIUS) / 2;
-    const tread = new THREE.Mesh(
-      new THREE.BoxGeometry(
-        STAIR_OUTER_RADIUS - STAIR_INNER_RADIUS,
-        0.045,
-        0.22
-      ),
-      stairRailMaterial
-    );
-    tread.position.set(
-      STAIR_CENTER_X + Math.sin(angle) * radius,
-      FLOOR_HEIGHT * (step / 24) + 0.025,
-      STAIR_CENTER_Z - Math.cos(angle) * radius
-    );
-    tread.rotation.y = Math.PI / 2 - angle;
-    scene.add(tread);
-  }
+
 
   const ceiling = new THREE.Mesh(
     new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_LENGTH),
-    new THREE.MeshStandardMaterial({ color: 0x33231d, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({ color: 0xf0e5d7, roughness: 0.92 })
   );
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = 8.5;
   scene.add(ceiling);
-
-  const carpetMaterial = new THREE.MeshStandardMaterial({
-    color: 0x681b21,
-    roughness: 0.88
-  });
-  const carpet = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, ROOM_LENGTH - 2),
-    carpetMaterial
-  );
-  carpet.rotation.x = -Math.PI / 2;
-  carpet.position.set(0, 0.025, 0);
-  scene.add(carpet);
 
   const goldMaterial = new THREE.MeshStandardMaterial({
     color: 0xd4ad63,
     metalness: 0.83,
     roughness: 0.24
   });
-  const carpetBorderMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe4c477,
-    metalness: 0.78,
-    roughness: 0.27
-  });
-  for (const x of [-2.08, 2.08]) {
-    const carpetBorder = new THREE.Mesh(
-      new THREE.BoxGeometry(0.055, 0.035, ROOM_LENGTH - 2),
-      carpetBorderMaterial
-    );
-    carpetBorder.position.set(x, 0.045, 0);
-    scene.add(carpetBorder);
-  }
-
   const sideWallGeometry = new THREE.PlaneGeometry(ROOM_LENGTH, 8.5);
-  const leftWall = new THREE.Mesh(sideWallGeometry, darkWallMaterial);
+  const leftWall = new THREE.Mesh(sideWallGeometry, brightWallMaterial);
   leftWall.rotation.y = Math.PI / 2;
   leftWall.position.set(-ROOM_WIDTH / 2, 4.2, 0);
   scene.add(leftWall);
   wallMeshes.push(leftWall);
 
-  const rightWall = new THREE.Mesh(sideWallGeometry, darkWallMaterial);
+  const rightWall = new THREE.Mesh(sideWallGeometry, brightWallMaterial);
   rightWall.rotation.y = -Math.PI / 2;
   rightWall.position.set(ROOM_WIDTH / 2, 4.2, 0);
   scene.add(rightWall);
   wallMeshes.push(rightWall);
 
   const endWallGeometry = new THREE.PlaneGeometry(ROOM_WIDTH, 8.5);
-  const entranceWall = new THREE.Mesh(endWallGeometry, darkWallMaterial);
+  const entranceWall = new THREE.Mesh(endWallGeometry, brightWallMaterial);
   entranceWall.rotation.y = Math.PI;
   entranceWall.position.set(0, 4.2, HALF_LENGTH);
   scene.add(entranceWall);
   wallMeshes.push(entranceWall);
 
-  const galleryWall = new THREE.Mesh(endWallGeometry, darkWallMaterial);
+  const galleryWall = new THREE.Mesh(endWallGeometry, brightWallMaterial);
   galleryWall.position.set(0, 4.2, -HALF_LENGTH);
   scene.add(galleryWall);
   wallMeshes.push(galleryWall);
@@ -392,10 +363,10 @@
   const panoramaTexture = new THREE.CanvasTexture(panoramaCanvas);
   panoramaTexture.colorSpace = THREE.SRGBColorSpace;
   const archShape = new THREE.Shape();
-  archShape.moveTo(-4.35, 0);
-  archShape.lineTo(-4.35, 2.35);
-  archShape.bezierCurveTo(-4.35, 4.15, 4.35, 4.15, 4.35, 2.35);
-  archShape.lineTo(4.35, 0);
+  archShape.moveTo(-5.3, 0);
+  archShape.lineTo(-5.3, 2.35);
+  archShape.bezierCurveTo(-5.3, 4.15, 5.3, 4.15, 5.3, 2.35);
+  archShape.lineTo(5.3, 0);
   archShape.closePath();
   const archGeometry = new THREE.ShapeGeometry(archShape, 32);
   const panoramaWindow = new THREE.Mesh(
@@ -429,7 +400,7 @@
   );
   glass.position.set(0, FLOOR_HEIGHT, -HALF_LENGTH + 0.015);
   scene.add(glass);
-  for (const x of [-2.2, 0, 2.2]) {
+  for (const x of [-3.5, 0, 3.5]) {
     const mullion = new THREE.Mesh(
       new THREE.BoxGeometry(0.045, 3.25, 0.055),
       goldMaterial
@@ -517,10 +488,11 @@
   scene.add(sacredGlow);
 
   const columnMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe4d2b2,
-    roughness: 0.48,
-    metalness: 0.08
+    color: 0xb58a61,
+    roughness: 0.62,
+    metalness: 0.02
   });
+  const collisionObstacles = [];
 
   function addColumn(x, z) {
     const column = new THREE.Group();
@@ -556,17 +528,80 @@
     capital.position.y = 6.14;
     column.add(capital);
     scene.add(column);
+    collisionObstacles.push(
+      { x, z, y: 0, radius: 0.78 },
+      { x, z, y: FLOOR_HEIGHT, radius: 0.78 }
+    );
   }
 
   for (const side of [-1, 1]) {
     for (let z = -HALF_LENGTH + 4; z < HALF_LENGTH - 2; z += 10) {
-      addColumn(side * (ROOM_WIDTH / 2 - 0.82), z);
+      addColumn(side * (ROOM_WIDTH / 2 - 1.15), z);
     }
   }
 
+  function addBalustradePost(x, z) {
+    const post = new THREE.Mesh(
+      new THREE.BoxGeometry(0.13, 0.92, 0.13),
+      stairRailMaterial
+    );
+    post.position.set(x, FLOOR_HEIGHT + 0.48, z);
+    scene.add(post);
+  }
+
+  function addBalustradeRail(start, end) {
+    const dx = end.x - start.x;
+    const dz = end.z - start.z;
+    const length = Math.hypot(dx, dz);
+    const rail = new THREE.Mesh(
+      new THREE.BoxGeometry(length, 0.14, 0.18),
+      stairRailMaterial
+    );
+    rail.position.set((start.x + end.x) / 2, FLOOR_HEIGHT + 1.02, (start.z + end.z) / 2);
+    rail.rotation.y = -Math.atan2(dz, dx);
+    scene.add(rail);
+    const postCount = Math.ceil(length / 0.62);
+    for (let index = 0; index <= postCount; index += 1) {
+      const ratio = index / postCount;
+      addBalustradePost(start.x + dx * ratio, start.z + dz * ratio);
+    }
+  }
+
+  const mezzanineFront = 4.55;
+  const mezzanineBack = -4.55;
+  for (const edgeX of [stairOpeningLeft, stairOpeningRight]) {
+    addBalustradeRail(
+      { x: edgeX, z: mezzanineBack },
+      { x: edgeX, z: mezzanineFront }
+    );
+  }
+  addBalustradeRail(
+    { x: stairOpeningLeft, z: mezzanineBack },
+    { x: stairOpeningRight, z: mezzanineBack }
+  );
+  const staircaseGaps = STAIR_CENTERS_X
+    .map((centerX) => [centerX - 1.9, centerX + 1.9])
+    .sort((first, second) => first[0] - second[0]);
+  let railStart = stairOpeningLeft;
+  for (const [gapStart, gapEnd] of staircaseGaps) {
+    if (gapStart > railStart) {
+      addBalustradeRail(
+        { x: railStart, z: mezzanineFront },
+        { x: gapStart, z: mezzanineFront }
+      );
+    }
+    railStart = gapEnd;
+  }
+  if (railStart < stairOpeningRight) {
+    addBalustradeRail(
+      { x: railStart, z: mezzanineFront },
+      { x: stairOpeningRight, z: mezzanineFront }
+    );
+  }
+
   const sofaMaterials = [
-    new THREE.MeshStandardMaterial({ color: 0x7d4639, roughness: 0.78 }),
-    new THREE.MeshStandardMaterial({ color: 0xd8bd97, roughness: 0.8 })
+    new THREE.MeshStandardMaterial({ color: 0xe7d8c6, roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ color: 0xf7efe4, roughness: 0.85 })
   ];
   function addSofa(x, z, y, facing = 0) {
     const sofa = new THREE.Group();
@@ -596,9 +631,63 @@
       sofa.add(leg);
     }
     scene.add(sofa);
+    collisionObstacles.push({ x, z, y, radius: 1.65 });
   }
-  addSofa(-6.1, -1.5, 0, Math.PI / 2);
-  addSofa(-6.1, 1.5, FLOOR_HEIGHT, Math.PI / 2);
+  addSofa(-10.2, 1.7, 0, Math.PI / 2);
+  addSofa(10.2, -1.7, 0, -Math.PI / 2);
+  addSofa(-10.2, 1.7, FLOOR_HEIGHT, Math.PI / 2);
+  addSofa(0, -HALF_LENGTH + 8.5, FLOOR_HEIGHT, 0);
+
+  function addArmchair(x, z, y, facing) {
+    const chair = new THREE.Group();
+    chair.position.set(x, y, z);
+    chair.rotation.y = facing;
+    const seat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.34, 1.3),
+      sofaMaterials[1]
+    );
+    seat.position.y = 0.58;
+    chair.add(seat);
+    const back = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 1.15, 0.28),
+      sofaMaterials[0]
+    );
+    back.position.set(0, 1.18, 0.5);
+    chair.add(back);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.62, 1.15),
+        sofaMaterials[0]
+      );
+      arm.position.set(side * 0.62, 0.82, 0.02);
+      chair.add(arm);
+    }
+    scene.add(chair);
+    collisionObstacles.push({ x, z, y, radius: 1.05 });
+  }
+  addArmchair(-5.3, 7.1, 0, Math.PI);
+  addArmchair(5.3, -7.1, 0, 0);
+
+  const rug = new THREE.Mesh(
+    new THREE.CircleGeometry(3.05, 64),
+    new THREE.MeshStandardMaterial({ color: 0xd7c3a8, roughness: 0.96 })
+  );
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(0, 0.035, 0);
+  scene.add(rug);
+  const coffeeTable = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.05, 1.05, 0.16, 32),
+    new THREE.MeshStandardMaterial({ color: 0xb88a59, roughness: 0.42 })
+  );
+  coffeeTable.position.set(0, 0.65, 0);
+  scene.add(coffeeTable);
+  const coffeeTableTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.12, 1.12, 0.09, 32),
+    new THREE.MeshStandardMaterial({ color: 0xf1dfc7, roughness: 0.32 })
+  );
+  coffeeTableTop.position.set(0, 0.77, 0);
+  scene.add(coffeeTableTop);
+  collisionObstacles.push({ x: 0, z: 0, y: 0, radius: 1.2 });
 
   function addPlant(x, z, y) {
     const planter = new THREE.Group();
@@ -636,11 +725,16 @@
       planter.add(frond);
     }
     scene.add(planter);
+    collisionObstacles.push({ x, z, y, radius: 0.62 });
   }
   for (const level of [0, FLOOR_HEIGHT]) {
-    addPlant(-7.8, -HALF_LENGTH + 5, level);
-    addPlant(-7.8, HALF_LENGTH - 5, level);
+    addPlant(-12.2, -HALF_LENGTH + 5, level);
+    addPlant(12.2, -HALF_LENGTH + 5, level);
+    addPlant(-12.2, HALF_LENGTH - 5, level);
+    addPlant(12.2, HALF_LENGTH - 5, level);
   }
+  addPlant(-4.2, -HALF_LENGTH + 7, FLOOR_HEIGHT);
+  addPlant(4.2, -HALF_LENGTH + 7, FLOOR_HEIGHT);
 
   function addChandelier(z) {
     const chandelier = new THREE.Group();
@@ -686,7 +780,7 @@
     }
 
     scene.add(chandelier);
-    const glow = new THREE.PointLight(0xffc66e, 22, 14, 1.7);
+    const glow = new THREE.PointLight(0xffe6bd, 18, 18, 1.7);
     glow.position.set(0, 7.1, z);
     scene.add(glow);
   }
@@ -694,6 +788,58 @@
   for (let z = -HALF_LENGTH + 7; z < HALF_LENGTH; z += 13) {
     addChandelier(z);
   }
+
+  function addSconce(x, z, y) {
+    const shade = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 14, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0xffe7b4,
+        emissive: 0xffc46b,
+        emissiveIntensity: 0.8
+      })
+    );
+    shade.position.set(x, y, z);
+    shade.scale.set(0.8, 1.15, 0.65);
+    scene.add(shade);
+    const light = new THREE.PointLight(0xffd69a, 8, 8, 1.8);
+    light.position.set(x - Math.sign(x) * 0.6, y, z);
+    scene.add(light);
+  }
+  for (const level of [2.8, FLOOR_HEIGHT + 2.8]) {
+    for (const side of [-1, 1]) {
+      for (let z = -HALF_LENGTH + 8; z < HALF_LENGTH - 4; z += 14) {
+        addSconce(side * (ROOM_WIDTH / 2 - 0.16), z, level);
+      }
+    }
+  }
+
+  function addFloorLamp(x, z, y) {
+    const lamp = new THREE.Group();
+    lamp.position.set(x, y, z);
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.07, 1.8, 12),
+      stairRailMaterial
+    );
+    stem.position.y = 0.9;
+    lamp.add(stem);
+    const shade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.38, 0.48, 20, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xf4e4cc,
+        emissive: 0xffd08a,
+        emissiveIntensity: 0.24,
+        side: THREE.DoubleSide
+      })
+    );
+    shade.position.y = 1.78;
+    lamp.add(shade);
+    scene.add(lamp);
+    const light = new THREE.PointLight(0xffdca8, 6, 8, 1.8);
+    light.position.set(x, y + 1.65, z);
+    scene.add(light);
+  }
+  addFloorLamp(-8.1, 3.7, 0);
+  addFloorLamp(8.1, -3.7, 0);
 
   function makeBlankArtworkTexture() {
     const canvas = document.createElement("canvas");
@@ -1258,11 +1404,26 @@
       penguin.position.z
     );
     desiredCameraPosition.set(
-      penguin.position.x + Math.sin(cameraYaw) * horizontalDistance,
-      penguin.position.y + 2.05 + Math.sin(cameraPitch) * distance,
-      penguin.position.z + Math.cos(cameraYaw) * horizontalDistance
+      THREE.MathUtils.clamp(
+        penguin.position.x + Math.sin(cameraYaw) * horizontalDistance,
+        -ROOM_WIDTH / 2 + 1.5,
+        ROOM_WIDTH / 2 - 1.5
+      ),
+      THREE.MathUtils.clamp(
+        penguin.position.y + 2.05 + Math.sin(cameraPitch) * distance,
+        1,
+        7.8
+      ),
+      THREE.MathUtils.clamp(
+        penguin.position.z + Math.cos(cameraYaw) * horizontalDistance,
+        -HALF_LENGTH + 1.5,
+        HALF_LENGTH - 1.5
+      )
     );
     camera.position.lerp(desiredCameraPosition, 0.14);
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -ROOM_WIDTH / 2 + 1.5, ROOM_WIDTH / 2 - 1.5);
+    camera.position.y = THREE.MathUtils.clamp(camera.position.y, 1, 7.8);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -HALF_LENGTH + 1.5, HALF_LENGTH - 1.5);
     camera.lookAt(cameraTarget);
     softShadow.position.set(
       penguin.position.x,
@@ -1404,7 +1565,7 @@
     });
   }
 
-  let isDayMode = false;
+  let isDayMode = true;
   const themeToggle = document.getElementById("theme-toggle");
   themeToggle.addEventListener("click", () => {
     isDayMode = !isDayMode;
@@ -1457,17 +1618,20 @@
   const floorIndicator = document.getElementById("floor-indicator");
 
   function getStairLocation(x, z) {
-    const dx = x - STAIR_CENTER_X;
     const dz = STAIR_CENTER_Z - z;
-    const radius = Math.hypot(dx, dz);
-    let angle = Math.atan2(dx, dz);
-    if (angle < 0) angle += Math.PI * 2;
-    if (
-      angle <= Math.PI
-      && radius >= STAIR_INNER_RADIUS
-      && radius <= STAIR_OUTER_RADIUS
-    ) {
-      return { radius, angle };
+    for (const centerX of STAIR_CENTERS_X) {
+      const side = Math.sign(centerX);
+      const dx = (x - centerX) * side;
+      const radius = Math.hypot(dx, dz);
+      let angle = Math.atan2(dx, dz);
+      if (angle < 0) angle += Math.PI * 2;
+      if (
+        angle <= Math.PI
+        && radius >= STAIR_INNER_RADIUS
+        && radius <= STAIR_OUTER_RADIUS
+      ) {
+        return { centerX, side, radius, angle };
+      }
     }
     return null;
   }
@@ -1504,14 +1668,19 @@
         Math.PI
       );
       return new THREE.Vector3(
-        STAIR_CENTER_X + Math.sin(nextAngle) * stair.radius,
+        stair.centerX + stair.side * Math.sin(nextAngle) * stair.radius,
         FLOOR_HEIGHT * (nextAngle / Math.PI),
         STAIR_CENTER_Z - Math.cos(nextAngle) * stair.radius
       );
     }
     if (targetFloor !== currentFloor) {
+      const centerX = STAIR_CENTERS_X.reduce((closest, candidate) => (
+        Math.abs(candidate - penguin.position.x) < Math.abs(closest - penguin.position.x)
+          ? candidate
+          : closest
+      ), STAIR_CENTERS_X[0]);
       return new THREE.Vector3(
-        STAIR_CENTER_X,
+        centerX,
         targetFloor > currentFloor ? 0 : FLOOR_HEIGHT,
         targetFloor > currentFloor
           ? STAIR_CENTER_Z - (STAIR_INNER_RADIUS + STAIR_OUTER_RADIUS) / 2
@@ -1581,21 +1750,28 @@
       );
       const nextY = getFloorHeight(nextX, nextZ, previousY);
       const previousStair = getStairLocation(previousX, previousZ);
-      const candidateDx = nextX - STAIR_CENTER_X;
-      const candidateDz = STAIR_CENTER_Z - nextZ;
-      let candidateAngle = Math.atan2(candidateDx, candidateDz);
-      if (candidateAngle < 0) candidateAngle += Math.PI * 2;
-      const candidateRadius = Math.hypot(candidateDx, candidateDz);
-      const crossesStairRail = previousStair
-        && previousStair.angle > 0.15
-        && previousStair.angle < Math.PI - 0.15
+      const candidateStair = getStairLocation(nextX, nextZ);
+      const enteringStairMidway = !previousStair
+        && candidateStair
         && (
-          candidateAngle > Math.PI
-          || candidateRadius < STAIR_INNER_RADIUS
-          || candidateRadius > STAIR_OUTER_RADIUS
+          (previousY < FLOOR_HEIGHT / 2 && candidateStair.angle > 0.2)
+          || (previousY >= FLOOR_HEIGHT / 2 && candidateStair.angle < Math.PI - 0.2)
         );
+      const leavingStairMidway = previousStair
+        && previousStair.angle > 0.2
+        && previousStair.angle < Math.PI - 0.2
+        && (
+          !candidateStair
+          || candidateStair.centerX !== previousStair.centerX
+        );
+      const blockingObstacle = collisionObstacles.some((obstacle) => (
+        Math.abs(obstacle.y - previousY) < 1
+        && Math.hypot(nextX - obstacle.x, nextZ - obstacle.z) < obstacle.radius + 0.48
+      ));
       if (
-        !crossesStairRail
+        !enteringStairMidway
+        && !leavingStairMidway
+        && !blockingObstacle
         && !(nextY >= FLOOR_HEIGHT / 2 && isUpperFloorOpening(nextX, nextZ))
       ) {
         penguin.position.set(nextX, nextY, nextZ);

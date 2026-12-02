@@ -159,7 +159,7 @@ def multiplayer_move(request):
         return JsonResponse({"error": "Harakat koordinatalari noto‘g‘ri."}, status=400)
     if (
         not all(math.isfinite(value) for value in position)
-        or abs(position[0]) > 12
+        or abs(position[0]) > 14
         or position[1] < 0
         or position[1] > 4.5
         or abs(position[2]) > 1000

@@ -4,12 +4,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#140d0e">
+  <meta name="theme-color" content="#f6efe6">
   <title>{{ exhibition.title }} — 3D muzey</title>
   <link rel="stylesheet" href="{% static 'museum/css/site.css' %}">
   <link rel="stylesheet" href="{% static 'museum/css/room.css' %}">
 </head>
-<body class="room-page">
+<body class="room-page day-mode">
   <main id="museum-room" aria-label="Mehribon oilam 3D virtual muzeyi"></main>
 
   <header class="museum-hud">
@@ -18,8 +18,8 @@
       <span>MEHRIBON OILAM<small>VIRTUAL GALEREYA</small></span>
     </a>
     <div class="hud-actions hud-settings">
-      <button class="hud-button" id="theme-toggle" type="button" aria-pressed="false">
-        <span class="hud-icon" aria-hidden="true">☼</span><span class="hud-label">Kunduzgi rejim</span>
+      <button class="hud-button" id="theme-toggle" type="button" aria-pressed="true">
+        <span class="hud-icon" aria-hidden="true">☾</span><span class="hud-label">Tungi rejim</span>
       </button>
       {% if exhibition.background_music %}
         <audio id="background-music" src="{{ exhibition.background_music.url }}" loop preload="none"></audio>

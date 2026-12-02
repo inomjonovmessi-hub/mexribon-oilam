@@ -55,6 +55,8 @@ class MuseumViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(Exhibition.objects.filter(slug="mehribon-oilam").exists())
         self.assertContains(response, "artworks-json")
+        self.assertContains(response, 'class="room-page day-mode"')
+        self.assertContains(response, 'aria-pressed="true"')
 
     def test_room_page_includes_uploaded_artworks_in_order(self):
         exhibition = Exhibition.objects.create(slug="mehribon-oilam")
@@ -168,6 +170,21 @@ class MuseumViewTests(TestCase):
         self.assertEqual(first_player["y"], 4.2)
         self.assertEqual(first_player["reaction"], "heart")
         self.assertEqual(state["messages"][-1]["text"], "Assalomu alaykum!")
+
+    def test_multiplayer_accepts_positions_in_widened_gallery(self):
+        join_response = self.client.post(
+            reverse("museum:multiplayer_join"),
+            data=json.dumps({"name": "Aziza", "gender": "girl"}),
+            content_type="application/json",
+        )
+        move_response = self.client.post(
+            reverse("museum:multiplayer_move"),
+            data=json.dumps({"x": 13.0, "y": 0, "z": 0, "yaw": 0}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(join_response.status_code, 200)
+        self.assertEqual(move_response.status_code, 200)
 
     def test_multiplayer_rejects_invalid_character_and_unauthenticated_move(self):
         join_response = self.client.post(
